@@ -15,11 +15,9 @@ public:
 
     virtual std::string Code() const = 0;
 
-    virtual int EnergyPerAbility() const { return kBaseEnergyPerAbility; }
-    virtual bool CanUse(int energy) const { return energy >= EnergyPerAbility(); }
+    virtual int EnergyPerAbility() const = 0;
+    virtual bool CanUse(int energy) const = 0;
     virtual int AbilityRadius() const = 0;
-private:
-    static constexpr int kBaseEnergyPerAbility = 30;
 };
 
 #endif

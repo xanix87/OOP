@@ -7,6 +7,7 @@
 
 class Shield : public Status {
 public:
+    Status* Clone() const override;
     Shield(int health);
     void Merge(Status* other) override;
     bool IsFinish() const override;

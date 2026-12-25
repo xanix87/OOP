@@ -15,17 +15,16 @@ bool RegionAttack::Use(const AbilityParameters& parameters) {
     parameters.caster->ReduceEnergy(EnergyPerAbility());
 
     Point caster_position = parameters.caster->Position();
-    int radius = level_;
+    int radius = Level();
 
     for (Robot* robot : parameters.robots) {
-        bool is_enemy = parameters.caster->IsEnemy(robot);
-        if (!is_enemy) continue;
+        if (!robot->IsAlive()) continue;
 
         Point position = robot->Position();
         int dist = caster_position.DistanceTo(position);
         if (dist > radius || dist == 0) continue;
         
-        robot->TakeDamage(parameters.caster->Damage());
+        parameters.caster->InflictDamage(robot, parameters.caster->Damage());
         if (robot->IsAlive()) {
             robot->AddStatus(new Reboot());
         }
@@ -33,18 +32,10 @@ bool RegionAttack::Use(const AbilityParameters& parameters) {
     return true;
 }
 
-void RegionAttack::Upgrade() {
-    level_++;
-}
-
-int RegionAttack::Level() const {
-    return level_;
-}
-
 std::string RegionAttack::Code() const {
     return "RA";
 }
 
 int RegionAttack::AbilityRadius() const {
-    return level_;
+    return Level();
 }

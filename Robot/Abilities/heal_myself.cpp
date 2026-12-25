@@ -12,19 +12,11 @@ bool HealMyself::Use(const AbilityParameters& parameters) {
     if (!CanUse(parameters.caster->Energy())) return false;
 
     parameters.caster->ReduceEnergy(EnergyPerAbility());
-    int heal = kHealAmount + kHealPerLevel * (level_ - 1);
+    int heal = kHealAmount + kHealPerLevel * (Level() - 1);
     int shield = (parameters.caster->Health() + heal) - parameters.caster->MaxHealth();
     if (shield > 0) parameters.caster->AddStatus(new Shield(shield));
     parameters.caster->HealthRegen(heal);
     return true;
-}
-
-void HealMyself::Upgrade() {
-    level_++;
-}
-
-int HealMyself::Level() const {
-    return level_;
 }
 
 std::string HealMyself::Code() const {

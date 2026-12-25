@@ -7,6 +7,7 @@
 
 class Reboot : public Status {
 public:
+    Status* Clone() const override;
     Reboot() = default;
     bool IsFinish() const override;
     void Finish();

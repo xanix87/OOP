@@ -11,6 +11,8 @@ struct Cell {
     bool is_wall = false;
     Robot* robot = nullptr;
     std::vector<Status*> statuses;
+
+    void ApplyStatuses();
 };
 
 #endif

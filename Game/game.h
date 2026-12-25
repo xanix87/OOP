@@ -1,47 +1,20 @@
 #ifndef GAME_H_
 #define GAME_H_
 
-#include <string>
-#include <vector>
+#include "actions.h"
 
-#include "field.h"
-#include "movement.h"
-#include "robot.h"
-#include "spawner.h"
+class Menu;
 
+template<class Levels>
 class Game {
 public:
-    Game(int w, int h);
-    ~Game();
-    Game(const Game&) = delete;
-    Game& operator=(const Game&) = delete;
-    void Run();
+    bool Start(std::unique_ptr<GameState>& state, int w, int h, Difficulty difficulty);
+    Command Run(std::unique_ptr<GameState>& state, Menu& menu);
+
 private:
-    void CountRobots();
-
-    bool MoveCommand(const std::string& command);
-    void UseAbilityCommand();
-    bool LevelUp();
-    void UpdateAbilityCommand();
-
-    void UpdateRobot(Robot* robot);
-    void UpdateAllRobots();
-    void UpdateVisibility();
-    void RemoveDead();
-
-    bool Win() const;
-    bool Lose() const;
-
-    static constexpr int kRadiusVisibility = 5;
-
-    Field field_;
-    Robot* player_ = nullptr;
-    std::vector<Robot*> robots_;
-    Spawner spawner_;
-    Movement movement_;
-    int enemy_count_;
-    int friend_count_;
-    int wall_count_;
+    bool NextLevel(std::unique_ptr<GameState>& state);
+    Levels levels_;
+    Actions actions_;
 };
 
 #endif

@@ -41,16 +41,22 @@ public:
     void ReduceEnergy(int energy);
     void EnergyRegen();
     bool AddExperience(int experience);
+    void InflictDamage(Robot* other, int damage);
     void Attack(Robot* other);
     void TakeRegenFrom(Robot* other);
     void Interplay(Robot* other);
     void ChangePosition(int new_x, int new_y);
     void AddAbility(Ability* ability);
-    void UpgradeAbility(const std::string& code);
+    Ability* GetAbility(const std::string& code) const;
+    bool RestoreStats(int health, int energy, int rank, int xp);
     bool UseAbility(const std::string& code, AbilityParameters& parameters);
     void AddStatus(Status* status);
-    void UpdateStatuses();
+    void UpdateStatuses(Robot* player);
+    bool CheckReboot();
+    void NextLevel(bool keep_status);
+    void SetEnemy(int level, int difficulty);
 private:
+    void IncreaseRank();
     static constexpr int kExperiencePerRank = 10;
     static constexpr int kHealthPerRank = 10;
     static constexpr int kHealthRegenPerRank = 5;    
