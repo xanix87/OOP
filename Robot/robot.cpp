@@ -1,3 +1,4 @@
+#include "log.h"
 #include "robot.h"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include "ability_parameters.h"
 #include "point.h"
 #include "shield.h"
+#include "burn.h"
 #include "status.h"
 
 Robot::Robot(char name, int x, int y, int health, int damage, int energy)
@@ -105,12 +107,7 @@ int Robot::TotalAbilityLevel() const {
 }
 
 bool Robot::HasStatus(const std::string& code) const {
-    for (Status* status : statuses_) {
-        if (status->Code() == code) {
-            return true;
-        }
-    }
-    return false;
+    return GetStatus(code) != nullptr;
 }
 
 Status* Robot::GetStatus(const std::string& code) const {
@@ -123,11 +120,12 @@ Status* Robot::GetStatus(const std::string& code) const {
 }
 
 void Robot::HealthRegen(int health) {
-    int health_update = Health() + health;
-    health_ = std::min(health_max_, health_update);
+    if (health <= 0 || !IsAlive()) return;
+    health_ += std::min(health, MaxHealth() - Health());
 }
 
 void Robot::TakeDamage(int damage) {
+    if (damage <= 0 || !IsAlive()) return;
     Status* status = GetStatus("SHIE");
     if (status) {
         Shield* status_shield = dynamic_cast<Shield*>(status);
@@ -139,6 +137,7 @@ void Robot::TakeDamage(int damage) {
 }
 
 void Robot::ReduceEnergy(int energy) {
+    if (energy <= 0 || !IsAlive()) return;
     int energy_update = Energy() - energy;
     energy_ = std::max(0, energy_update);
 }
@@ -148,8 +147,34 @@ void Robot::EnergyRegen() {
     energy_ = std::min(energy_max_, energy_update);
 }
 
+void Robot::IncreaseRank() {
+    rank_++;
+    health_max_ += kHealthPerRank;
+    health_regen_ += kHealthRegenPerRank;
+    damage_ += kDamagePerRank;
+    energy_max_ += kEnergyPerRank;
+    energy_regen_ += kEnergyRegenPerRank;
+}
+
+bool Robot::RestoreStats(int health, int energy, int rank, int xp) {
+    if (rank < rank_ || rank > kMaxRank) return false;
+    if (xp < 0 || xp > experience_to_update_) return false;
+    if (rank == kMaxRank && xp != experience_to_update_) return false;
+    if (rank < kMaxRank && xp == experience_to_update_) return false;
+
+    int levels = rank - rank_;
+    if (health < 1 || health > health_max_ + levels * kHealthPerRank) return false;
+    if (energy < 0 || energy > energy_max_ + levels * kEnergyPerRank) return false;
+
+    while (rank_ < rank) IncreaseRank();
+    health_ = health;
+    energy_ = energy;
+    experience_ = xp;
+    return true;
+}
+
 bool Robot::AddExperience(int experience) {
-    if (Rank() == kMaxRank) return false;
+    if (experience <= 0 || Rank() == kMaxRank) return false;
 
     int experience_update = Experience() + experience;
 
@@ -158,12 +183,8 @@ bool Robot::AddExperience(int experience) {
         return false;
     }
 
-    rank_++;
-    health_max_ += kHealthPerRank;
-    health_regen_ += kHealthRegenPerRank;
-    damage_ += kDamagePerRank;
-    energy_max_ += kEnergyPerRank;
-    energy_regen_ += kEnergyRegenPerRank;
+    IncreaseRank();
+    Log::Write(Log::GameInfo, std::string(1, name_) + Log::At(Position()) + " rank " + std::to_string(rank_));
 
     if (Rank() == kMaxRank) {
         experience_ = experience_to_update_;
@@ -174,14 +195,21 @@ bool Robot::AddExperience(int experience) {
     return true;
 }
 
-void Robot::Attack(Robot* other) {
-    if (CanAttack()) {
-        other->TakeDamage(Damage());
-        ReduceEnergy(energy_for_attack_);
+void Robot::InflictDamage(Robot* other, int damage) {
+    if (!IsAlive() || !other->IsAlive()) return;
+    int before = other->Health();
+    other->TakeDamage(damage);
+    Log::Write(Log::GameInfo, std::string(1, name_) + Log::At(Position()) + " hit " + other->Name() +
+               Log::At(other->Position()) + " damage " + std::to_string(before - other->Health()));
+    if (!other->IsAlive() && IsEnemy(other)) {
+        AddExperience(kExperiencePerRank * other->Rank());
+    }
+}
 
-        if (!other->IsAlive()) {
-            AddExperience(kExperiencePerRank * other->Rank());
-        }
+void Robot::Attack(Robot* other) {
+    if (CanAttack() && IsAlive() && other->IsAlive()) {
+        InflictDamage(other, Damage());
+        ReduceEnergy(energy_for_attack_);
     }
 }
 
@@ -206,40 +234,59 @@ void Robot::AddAbility(Ability* ability) {
     abilities_.push_back(ability);
 }
 
-void Robot::UpgradeAbility(const std::string& code) {
+Ability* Robot::GetAbility(const std::string& code) const {
     for (Ability* ability : abilities_) {
-        if (ability->Code() == code) {
-            ability->Upgrade();
-            return;
-        }
+        if (ability->Code() == code) return ability;
     }
+    return nullptr;
 }
 
 bool Robot::UseAbility(const std::string& code, AbilityParameters& parameters) {
-    for (Ability* ability : abilities_) {
-        if (ability->Code() == code) {
-            return ability->Use(parameters);
-        }
-    }
-    return false;
+    if (!IsAlive() || parameters.caster != this) return false;
+    Ability* ability = GetAbility(code);
+    if (!ability || CheckReboot()) return false;
+
+    Point start = Position();
+    if (!ability->Use(parameters)) return false;
+    Log::Write(Log::GameInfo, std::string(1, name_) + Log::At(start) + " used " + code +
+               " target " + Log::At(parameters.target));
+    return true;
 }
 
 void Robot::AddStatus(Status* status) {
-    const std::string code = status->Code();
-    if (HasStatus(code)) {
-        Status* old_status = GetStatus(code);
+    Status* old_status = GetStatus(status->Code());
+    if (old_status) {
         old_status->Merge(status);
         delete status;
     } 
     else {
         statuses_.push_back(status);
-        status->Apply(this);
     }
 }
 
-void Robot::UpdateStatuses() {
+bool Robot::CheckReboot() {
+    for (auto i = statuses_.begin(); i != statuses_.end(); ++i) {
+        if ((*i)->Code() == "REBO") {
+            delete *i;
+            statuses_.erase(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+void Robot::UpdateStatuses(Robot* player) {
+    if (!IsAlive()) return;
     for (auto i = statuses_.begin(); i != statuses_.end(); ) {
+        Burn* burn = dynamic_cast<Burn*>(*i);
+        bool from_player = burn && burn->FromPlayer();
         (*i)->Update(this);
+        if (!IsAlive()) {
+            if (from_player && player->IsEnemy(this)) {
+                player->AddExperience(kExperiencePerRank * Rank());
+            }
+            return;
+        }
         if ((*i)->IsFinish()) {
             delete *i;
             i = statuses_.erase(i);
@@ -248,4 +295,24 @@ void Robot::UpdateStatuses() {
             i++;
         }
     }
+}
+
+void Robot::NextLevel(bool keep_status) {
+    energy_ = energy_max_;
+    if (!keep_status) {
+        for (Status* status : statuses_) delete status;
+        statuses_.clear();
+    }
+}
+
+void Robot::SetEnemy(int level, int difficulty) {
+    rank_ = std::min(level, kMaxRank);
+    int bonus = (difficulty - 2) * 5 + 2 * (level - 1);
+    health_max_ = 80 + bonus * 2;
+    health_ = health_max_;
+    damage_ = 20 + bonus;
+    energy_max_ = 100 + (rank_ - 1) * kEnergyPerRank;
+    energy_ = energy_max_;
+    energy_regen_ = 2 + (rank_ - 1) * kEnergyRegenPerRank;
+    if (rank_ == kMaxRank) experience_ = experience_to_update_;
 }

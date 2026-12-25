@@ -9,8 +9,9 @@ class Robot;
 
 class Burn : public Status {
 public:
-    Burn(int moves);
-    void Apply(Robot* robot) override;
+    Status* Clone() const override;
+    Burn(int moves, bool from_player = false);
+    bool FromPlayer() const;
     void Update(Robot* robot) override;
     int CountMoves() const;
     void Merge(Status* other) override;
@@ -19,6 +20,7 @@ public:
 private:
     static constexpr int kBurnPerMove = 5;
     int count_moves_;
+    bool flag_from_player_;
 };
 
 #endif

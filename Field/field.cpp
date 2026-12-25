@@ -1,3 +1,4 @@
+#include "random_number.h"
 #include "field.h"
 
 #include <cstdlib>
@@ -46,8 +47,8 @@ Point Field::RandomEmptyPosition() const {
     const int kMaxAttempts = 1000;
 
     for (int i = 0; i < kMaxAttempts; i++) {
-        int x = std::rand() % Width();
-        int y = std::rand() % Height();
+        int x = RandomNumber::engine() % Width();
+        int y = RandomNumber::engine() % Height();
         const Cell& cell = At(x, y);
         if (cell.robot == nullptr && !cell.is_wall) {
             return {x, y};

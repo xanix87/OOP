@@ -29,23 +29,15 @@ bool DistanceAttack::Use(const AbilityParameters& parameters) {
 
         if (robot_x == target_x && robot_y == target_y) {
             parameters.caster->ReduceEnergy(EnergyPerAbility());
-            int damage = parameters.caster->Damage() + kDamagePerLevel * (level_ - 1);
-            robot->TakeDamage(damage);
+            int damage = parameters.caster->Damage() + kDamagePerLevel * (Level() - 1);
+            parameters.caster->InflictDamage(robot, damage);
             if (robot->IsAlive()) {
-                robot->AddStatus(new Burn(kBurnMovePerLevel * level_));
+                robot->AddStatus(new Burn(kBurnMovePerLevel * Level(), parameters.caster->Name() == 'P'));
             }
             return true;
         }
     }
     return false;
-}
-
-void DistanceAttack::Upgrade() {
-    level_++;
-}
-
-int DistanceAttack::Level() const {
-    return level_;
 }
 
 std::string DistanceAttack::Code() const {

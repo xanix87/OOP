@@ -13,3 +13,7 @@ void Reboot::Finish() {
 std::string Reboot::Code() const {
     return "REBO";
 }
+
+Status* Reboot::Clone() const {
+    return new Reboot(*this);
+}

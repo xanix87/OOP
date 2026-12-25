@@ -1,4 +1,6 @@
+#include "random_number.h"
 #include "movement.h"
+#include "log.h"
 
 #include <cstdlib>
 #include <queue>
@@ -22,7 +24,8 @@ void Movement::MovePlayer(Field& field, Robot*& player, int dx, int dy) {
 void Movement::MoveAllRobots(Field& field, std::vector<Robot*>& robots, 
                              Robot* player, int radius_visibility) {
     for (Robot* robot : robots) {
-        if (!CanRobotMove(robot)) continue;
+        if (!player->IsAlive()) break;
+        if (!robot->IsAlive()) continue;
 
         Point robot_position = robot->Position();
         int robot_x = robot_position.X();
@@ -37,9 +40,10 @@ void Movement::MoveAllRobots(Field& field, std::vector<Robot*>& robots,
             if (dist <= radius_visibility) {
                 bool robot_has_low_health = robot->Health() <  robot->MaxHealth() / 2;
                 if (robot_has_low_health) {
-                    if (CanRobotUseAbility(robot)) {
+                    if (!robot->CheckReboot()) {
                         AbilityParameters parameters;
                         parameters.caster = robot;
+                        parameters.target = robot_position;
                         for (Ability* ability : robot->Abilities()) {
                             if (ability->Code() == "HM") {
                                 while (robot->Health() < robot->MaxHealth()) {
@@ -51,16 +55,16 @@ void Movement::MoveAllRobots(Field& field, std::vector<Robot*>& robots,
                                 int best_dist = dist;
                                 int best_x = -1;
                                 int best_y = -1;
-                                int max_radius_telepotration = ability->AbilityRadius();
-                                for (int dy = -max_radius_telepotration; dy <= max_radius_telepotration; dy++) {
-                                    for (int dx = -max_radius_telepotration; dx <= max_radius_telepotration; dx++) {
+                                int jump_range = ability->AbilityRadius();
+                                for (int dy = -jump_range; dy <= jump_range; dy++) {
+                                    for (int dx = -jump_range; dx <= jump_range; dx++) {
                                         int new_x = robot_x + dx;
                                         int new_y = robot_y + dy;
                                         int new_dist = std::abs(player_x - new_x) + std::abs(player_y - new_y);
                                         int jump_dist = std::abs(dx) + std::abs(dy);
                                         if (field.InBounds(new_x, new_y) &&
                                             !field.At(new_x, new_y).is_wall && field.At(new_x, new_y).robot == nullptr &&
-                                            new_dist > best_dist && jump_dist <= max_radius_telepotration) {
+                                            new_dist > best_dist && jump_dist <= jump_range) {
                                             best_dist = new_dist;
                                             best_x = new_x;
                                             best_y = new_y;
@@ -73,12 +77,13 @@ void Movement::MoveAllRobots(Field& field, std::vector<Robot*>& robots,
                                     if (robot->UseAbility("TP", parameters)) {
                                         field.At(robot_x, robot_y).robot = nullptr;
                                         field.SetRobot(robot);
+                                        field.At(best_x, best_y).ApplyStatuses();
                                     }
                                 }
                                 break;
                             }
                         }
-                    } else {
+                    } else if (CanRobotMove(robot)) {
                         int dx;
                         int dy;
                         if (robot_x > player_x) dx = 1;
@@ -100,14 +105,14 @@ void Movement::MoveAllRobots(Field& field, std::vector<Robot*>& robots,
                             }
                         }
                     }
-                } else {
+                } else if (CanRobotMove(robot)) {
                     MoveToPlayer(field, robot, player);
                 }
 
             }
-        } else {
-            int dx = std::rand() % 3 - 1;
-            int dy = std::rand() % 3 - 1;
+        } else if (CanRobotMove(robot)) {
+            int dx = RandomNumber::engine() % 3 - 1;
+            int dy = RandomNumber::engine() % 3 - 1;
 
             if (TryMove(field, robot, dx, dy)) {
                 int new_x = robot_x + dx;
@@ -142,25 +147,23 @@ bool Movement::CanRobotMove(Robot* robot) const {
     return !robot->HasStatus("SLOW");
 }
 
-bool Movement::CanRobotUseAbility(Robot* robot) const {
-    return !robot->HasStatus("REBO");
-}
-
 void Movement::Move(Field& field, Robot* robot, int new_x, int new_y) {
     Cell& cell = field.At(new_x, new_y);
 
+    std::string action = " moves to ";
+    if (cell.robot && robot->IsEnemy(cell.robot) && !robot->CanAttack()) return;
+    if (cell.robot) {
+        if (robot->IsEnemy(cell.robot)) action = " attacks ";
+        else action = " heals from ";
+    }
+    Log::Write(Log::GameInfo, std::string(1, robot->Name()) + Log::At(robot->Position()) + action + Log::At(Point(new_x, new_y)));
     if (cell.robot == nullptr) {
         field.RemoveRobot(robot);
         robot->ChangePosition(new_x, new_y);
         field.SetRobot(robot);
 
-        if (!cell.statuses.empty()) {
-            int random_index = std::rand() % cell.statuses.size();
-            Status* new_status = cell.statuses[random_index];
-            robot->AddStatus(new_status);
-            cell.statuses.erase(cell.statuses.begin() + random_index);
-        }
-    } else {
+        cell.ApplyStatuses();
+    } else if (cell.robot->IsAlive()) {
         robot->Interplay(cell.robot);
     }
 }

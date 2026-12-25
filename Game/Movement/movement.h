@@ -14,7 +14,6 @@ public:
                        Robot* player, int radius_visibility);
     bool TryMove(Field& field, Robot* robot, int dx, int dy) const;
     bool CanRobotMove(Robot* robot) const;
-    bool CanRobotUseAbility(Robot* robot) const;
 private:
     void Move(Field& field, Robot* robot, int new_x, int new_y);
     void MoveToPlayer(Field& field, Robot* robot, Robot* player);

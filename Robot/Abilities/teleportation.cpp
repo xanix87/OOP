@@ -26,20 +26,12 @@ bool Teleportation::Use(const AbilityParameters& parameters) {
     return true;
 }
 
-void Teleportation::Upgrade() {
-    level_++;
-}
-
-int Teleportation::Level() const {
-    return level_;
-}
-
 std::string Teleportation::Code() const {
     return "TP";
 }
 
 int Teleportation::EnergyPerAbility() const {
-    return std::max(0, kBaseEnergyPerAbility - kEnergyPerLevel * (level_ - 1));
+    return std::max(0, kBaseEnergyPerAbility - kEnergyPerLevel * (Level() - 1));
 }
 
 int Teleportation::AbilityRadius() const {

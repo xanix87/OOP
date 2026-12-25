@@ -5,10 +5,14 @@
 #include "robot.h"
 #include "status.h"
 
-Slowdown::Slowdown(int moves) : count_moves_(moves)
+Slowdown::Slowdown(int moves, bool first_turn) : count_moves_(moves), flag_first_turn_(first_turn)
 {}
 
 void Slowdown::Update(Robot*) {
+    if (flag_first_turn_) {
+        flag_first_turn_ = false;
+        return;
+    }
     if (count_moves_ > 0) {
         count_moves_--;
     }
@@ -31,4 +35,12 @@ bool Slowdown::IsFinish() const {
 
 std::string Slowdown::Code() const {
     return "SLOW";
+}
+
+Status* Slowdown::Clone() const {
+    return new Slowdown(*this);
+}
+
+bool Slowdown::FirstTurn() const {
+    return flag_first_turn_;
 }

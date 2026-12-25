@@ -35,3 +35,7 @@ int Shield::NotBlockedDamage(int damage) {
 std::string Shield::Code() const {
     return "SHIE";
 }
+
+Status* Shield::Clone() const {
+    return new Shield(*this);
+}
